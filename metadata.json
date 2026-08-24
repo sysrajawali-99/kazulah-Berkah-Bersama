@@ -1,0 +1,6 @@
+{
+  "name": "Rajawali ERP & Procurement",
+  "description": "Sistem Manajemen Pengadaan, Material Request (MR), Purchase Order (PO), Surat Jalan (DO), Invoicing, Retur, dan Inventaris PT. Rajawali Talenta Indonesia",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
