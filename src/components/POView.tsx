@@ -3,6 +3,7 @@ import {
   Plus, 
   Search, 
   Printer, 
+  Pencil,
   ShoppingCart, 
   Truck, 
   Receipt, 
@@ -24,6 +25,7 @@ interface POViewProps {
   pos: PurchaseOrder[];
   onOpenCreatePO: () => void;
   onPrintPO: (po: PurchaseOrder) => void;
+  onEditPO?: (po: PurchaseOrder) => void;
   onApprovePO: (po: PurchaseOrder) => void;
   onCancelPO: (po: PurchaseOrder) => void;
   onGenerateDOFromPO: (po: PurchaseOrder) => void;
@@ -35,6 +37,7 @@ export const POView: React.FC<POViewProps> = ({
   pos,
   onOpenCreatePO,
   onPrintPO,
+  onEditPO,
   onApprovePO,
   onCancelPO,
   onGenerateDOFromPO,
@@ -242,6 +245,17 @@ export const POView: React.FC<POViewProps> = ({
                   <td className="p-4 text-right">
                     <div className="flex items-center justify-end gap-1.5">
                       
+                      {/* Edit button */}
+                      {onEditPO && (
+                        <button
+                          onClick={() => onEditPO(po)}
+                          className="p-1.5 text-slate-600 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                          title="Edit Dokumen PO"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                      )}
+
                       {/* Print button */}
                       <button
                         onClick={() => onPrintPO(po)}

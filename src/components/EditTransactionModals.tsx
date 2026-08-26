@@ -504,8 +504,8 @@ export const EditPOModal: React.FC<EditPOModalProps> = ({
       id: `item-${Date.now()}`,
       itemCode: `MAT-${String(formData.items.length + 1).padStart(3, '0')}`,
       name: '',
-      category: 'Material Sipil',
       qty: 1,
+      receivedQty: 0,
       unit: 'Pcs',
       unitPrice: 0,
       totalPrice: 0,
@@ -964,8 +964,8 @@ export const EditDOModal: React.FC<EditDOModalProps> = ({
                     <label className="block text-[10px] text-slate-400">Qty Dikirim ({item.unit})</label>
                     <input
                       type="number"
-                      value={item.qtySent}
-                      onChange={(e) => handleItemChange(idx, 'qtySent', parseFloat(e.target.value) || 0)}
+                      value={item.qtyDispatched}
+                      onChange={(e) => handleItemChange(idx, 'qtyDispatched', parseFloat(e.target.value) || 0)}
                       className="w-full p-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 font-mono text-center"
                     />
                   </div>
@@ -1048,7 +1048,7 @@ export const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({
   if (!isOpen || !formData) return null;
 
   const recalculateInvoiceTotal = (items: InvoiceItem[], shipping = formData.shippingCost || 0, discount = formData.discountAmount || 0) => {
-    const sub = items.reduce((acc, item) => acc + (item.qty * item.unitPrice), 0);
+    const sub = items.reduce((acc, item) => acc + (item.qty * (item.sellingPrice || 0)), 0);
     const total = Math.max(0, sub + shipping - discount);
     return { sub, total };
   };
@@ -1056,7 +1056,7 @@ export const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({
   const handleItemChange = (index: number, field: keyof InvoiceItem, value: any) => {
     const newItems = [...formData.items];
     newItems[index] = { ...newItems[index], [field]: value };
-    newItems[index].totalPrice = newItems[index].qty * newItems[index].unitPrice;
+    newItems[index].totalPrice = newItems[index].qty * (newItems[index].sellingPrice || 0);
 
     const { sub, total } = recalculateInvoiceTotal(newItems, formData.shippingCost, formData.discountAmount);
     const balance = Math.max(0, total - (formData.paidAmount || 0));
@@ -1074,10 +1074,11 @@ export const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({
     const newItem: InvoiceItem = {
       id: `item-${Date.now()}`,
       itemCode: `MAT-${String(formData.items.length + 1).padStart(3, '0')}`,
-      description: '',
+      name: '',
       qty: 1,
       unit: 'Pcs',
-      unitPrice: 0,
+      costPrice: 0,
+      sellingPrice: 0,
       totalPrice: 0
     };
     const newItems = [...formData.items, newItem];
@@ -1202,6 +1203,34 @@ export const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({
             </div>
 
             <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Proyek Terkait</label>
+              <input
+                type="text"
+                value={formData.projectName || ''}
+                onChange={(e) => setFormData({ ...formData, projectName: e.target.value })}
+                className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">No. Telp / PIC Klien</label>
+              <input
+                type="text"
+                value={formData.clientPhone || ''}
+                onChange={(e) => setFormData({ ...formData, clientPhone: e.target.value })}
+                className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Alamat Penagihan Klien</label>
+              <input
+                type="text"
+                value={formData.clientAddress || ''}
+                onChange={(e) => setFormData({ ...formData, clientAddress: e.target.value })}
+                className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950"
+              />
+            </div>
+
+            <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Biaya Ongkir / Ekspedisi (Rp)</label>
               <input
                 type="number"
@@ -1245,6 +1274,16 @@ export const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({
                 className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 font-mono font-bold"
               />
             </div>
+
+            <div className="md:col-span-3">
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Catatan Tagihan / Syarat Pembayaran</label>
+              <input
+                type="text"
+                value={formData.notes || ''}
+                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950"
+              />
+            </div>
           </div>
 
           {/* Items Section */}
@@ -1271,8 +1310,8 @@ export const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({
                     <input
                       type="text"
                       placeholder="Deskripsi Pekerjaan / Material"
-                      value={item.description}
-                      onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
+                      value={item.name}
+                      onChange={(e) => handleItemChange(idx, 'name', e.target.value)}
                       className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 font-semibold"
                     />
                   </div>
@@ -1302,14 +1341,14 @@ export const EditInvoiceModal: React.FC<EditInvoiceModalProps> = ({
                     <input
                       type="number"
                       placeholder="Harga Jual Klien (Rp)"
-                      value={item.unitPrice}
-                      onChange={(e) => handleItemChange(idx, 'unitPrice', parseFloat(e.target.value) || 0)}
+                      value={item.sellingPrice || 0}
+                      onChange={(e) => handleItemChange(idx, 'sellingPrice', parseFloat(e.target.value) || 0)}
                       className="w-full p-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 font-mono text-right font-bold"
                     />
                   </div>
 
                   <div className="col-span-1 text-right font-mono font-bold text-slate-900 dark:text-white">
-                    {formatRupiah(item.qty * item.unitPrice)}
+                    {formatRupiah(item.qty * (item.sellingPrice || 0))}
                   </div>
 
                   <div className="col-span-1 text-center">

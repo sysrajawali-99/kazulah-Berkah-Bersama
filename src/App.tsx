@@ -49,6 +49,11 @@ import { SuppliersView } from './components/SuppliersView';
 import { PrintDocument } from './components/PrintDocument';
 import { LoginPage } from './components/LoginPage';
 import { ResetBlankModal } from './components/ResetBlankModal';
+import { 
+  EditMRModal, 
+  EditPOModal, 
+  EditDOModal 
+} from './components/EditTransactionModals';
 
 // Modals
 import { 
@@ -129,6 +134,14 @@ export default function App() {
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
   const [isAdjustStockModalOpen, setIsAdjustStockModalOpen] = useState(false);
   const [isResetBlankModalOpen, setIsResetBlankModalOpen] = useState(false);
+
+  // Edit transaction modal states
+  const [isEditMRModalOpen, setIsEditMRModalOpen] = useState(false);
+  const [selectedMRForEdit, setSelectedMRForEdit] = useState<MaterialRequest | null>(null);
+  const [isEditPOModalOpen, setIsEditPOModalOpen] = useState(false);
+  const [selectedPOForEdit, setSelectedPOForEdit] = useState<PurchaseOrder | null>(null);
+  const [isEditDOModalOpen, setIsEditDOModalOpen] = useState(false);
+  const [selectedDOForEdit, setSelectedDOForEdit] = useState<DeliveryOrder | null>(null);
 
   // Selected item contexts for modals
   const [selectedProjectForMR, setSelectedProjectForMR] = useState<Project | null>(null);
@@ -285,6 +298,17 @@ export default function App() {
     showToast(`Material Request ${created.mrNumber} berhasil diajukan`);
   };
 
+  const handleEditMR = (mr: MaterialRequest) => {
+    setSelectedMRForEdit(mr);
+    setIsEditMRModalOpen(true);
+  };
+
+  const handleUpdateMR = (updatedMR: MaterialRequest) => {
+    StorageService.updateMR(updatedMR);
+    refreshAllState();
+    showToast(`Material Request ${updatedMR.mrNumber} berhasil diperbarui`);
+  };
+
   const handleApproveMR = (mr: MaterialRequest) => {
     StorageService.updateMRStatus(mr.id, 'APPROVED', currentUser.name);
     refreshAllState();
@@ -317,6 +341,17 @@ export default function App() {
     }
   };
 
+  const handleEditPO = (po: PurchaseOrder) => {
+    setSelectedPOForEdit(po);
+    setIsEditPOModalOpen(true);
+  };
+
+  const handleUpdatePO = (updatedPO: PurchaseOrder) => {
+    StorageService.updatePO(updatedPO);
+    refreshAllState();
+    showToast(`Purchase Order ${updatedPO.poNumber} berhasil diperbarui`);
+  };
+
   const handleApprovePO = (po: PurchaseOrder) => {
     StorageService.updatePOStatus(po.id, 'APPROVED', currentUser.name);
     refreshAllState();
@@ -346,6 +381,17 @@ export default function App() {
     const created = StorageService.saveDO(doData);
     refreshAllState();
     showToast(`Surat Jalan ${created.doNumber} berhasil dicatat & stok bertambah`);
+  };
+
+  const handleEditDO = (doDoc: DeliveryOrder) => {
+    setSelectedDOForEdit(doDoc);
+    setIsEditDOModalOpen(true);
+  };
+
+  const handleUpdateDO = (updatedDO: DeliveryOrder) => {
+    StorageService.updateDO(updatedDO);
+    refreshAllState();
+    showToast(`Surat Jalan ${updatedDO.doNumber} berhasil diperbarui`);
   };
 
   const handleConfirmDOReceipt = (doDoc: DeliveryOrder) => {
@@ -712,6 +758,7 @@ export default function App() {
               mrs={mrs}
               onOpenCreateMR={() => { setSelectedProjectForMR(null); setIsMRModalOpen(true); }}
               onPrintMR={(mr) => triggerPrintDoc('MR', mr)}
+              onEditMR={handleEditMR}
               onApproveMR={handleApproveMR}
               onRejectMR={handleRejectMR}
               onCreatePOFromMR={handleCreatePOFromMR}
@@ -725,6 +772,7 @@ export default function App() {
               pos={pos}
               onOpenCreatePO={() => { setSelectedMRForPO(null); setIsPOModalOpen(true); }}
               onPrintPO={(po) => triggerPrintDoc('PO', po)}
+              onEditPO={handleEditPO}
               onApprovePO={handleApprovePO}
               onCancelPO={handleCancelPO}
               onGenerateDOFromPO={handleGenerateDOFromPO}
@@ -739,6 +787,7 @@ export default function App() {
               dos={dos}
               onOpenCreateDO={() => { setSelectedPOForDO(null); setIsDOModalOpen(true); }}
               onPrintDO={(doDoc) => triggerPrintDoc('DO', doDoc)}
+              onEditDO={handleEditDO}
               onConfirmReceipt={handleConfirmDOReceipt}
               onCreateReturFromDO={handleCreateReturFromDO}
             />
@@ -844,6 +893,7 @@ export default function App() {
           inventory={inventory}
           existingMRCount={mrs.length}
           projects={projects}
+          customers={customers}
           initialProject={selectedProjectForMR}
         />
       )}
@@ -936,6 +986,47 @@ export default function App() {
           currentUser={currentUser}
           onClose={() => setIsResetBlankModalOpen(false)}
           onConfirmResetBlank={handleConfirmResetBlank}
+        />
+      )}
+
+      {/* EDIT TRANSACTION MODALS */}
+      {isEditMRModalOpen && selectedMRForEdit && (
+        <EditMRModal
+          isOpen={isEditMRModalOpen}
+          onClose={() => {
+            setIsEditMRModalOpen(false);
+            setSelectedMRForEdit(null);
+          }}
+          mr={selectedMRForEdit}
+          projects={projects}
+          inventory={inventory}
+          onSubmit={handleUpdateMR}
+        />
+      )}
+
+      {isEditPOModalOpen && selectedPOForEdit && (
+        <EditPOModal
+          isOpen={isEditPOModalOpen}
+          onClose={() => {
+            setIsEditPOModalOpen(false);
+            setSelectedPOForEdit(null);
+          }}
+          po={selectedPOForEdit}
+          vendors={vendors}
+          projects={projects}
+          onSubmit={handleUpdatePO}
+        />
+      )}
+
+      {isEditDOModalOpen && selectedDOForEdit && (
+        <EditDOModal
+          isOpen={isEditDOModalOpen}
+          onClose={() => {
+            setIsEditDOModalOpen(false);
+            setSelectedDOForEdit(null);
+          }}
+          doDoc={selectedDOForEdit}
+          onSubmit={handleUpdateDO}
         />
       )}
 

@@ -74,6 +74,31 @@ export function subscribeCollection<T extends { id: string }>(
 }
 
 /**
+ * Recursively removes all keys with `undefined` values from an object or array,
+ * because Firestore strictly rejects `undefined` values in setDoc or batch.set.
+ */
+export function sanitizeForFirestore<T>(data: T): T {
+  if (data === undefined) {
+    return undefined as any;
+  }
+  if (data === null || typeof data !== 'object') {
+    return data;
+  }
+  if (Array.isArray(data)) {
+    return data
+      .filter((item) => item !== undefined)
+      .map((item) => sanitizeForFirestore(item)) as any;
+  }
+  const cleaned: Record<string, any> = {};
+  for (const [key, value] of Object.entries(data as Record<string, any>)) {
+    if (value !== undefined) {
+      cleaned[key] = sanitizeForFirestore(value);
+    }
+  }
+  return cleaned as T;
+}
+
+/**
  * Save / Update a single document in Firestore
  */
 export async function saveDocToFirestore<T extends { id: string }>(
@@ -82,7 +107,8 @@ export async function saveDocToFirestore<T extends { id: string }>(
 ): Promise<void> {
   try {
     const docRef = doc(db, collectionName, item.id);
-    await setDoc(docRef, item, { merge: true });
+    const cleanedItem = sanitizeForFirestore(item);
+    await setDoc(docRef, cleanedItem, { merge: true });
   } catch (err) {
     console.error(`[Firebase] Failed to save document to ${collectionName}:`, err);
     throw err;
@@ -116,8 +142,11 @@ export async function batchSaveToFirestore<T extends { id: string }>(
   try {
     const batch = writeBatch(db);
     items.forEach((item) => {
-      const docRef = doc(db, collectionName, item.id);
-      batch.set(docRef, item, { merge: true });
+      if (item && item.id) {
+        const docRef = doc(db, collectionName, item.id);
+        const cleanedItem = sanitizeForFirestore(item);
+        batch.set(docRef, cleanedItem, { merge: true });
+      }
     });
     await batch.commit();
   } catch (err) {

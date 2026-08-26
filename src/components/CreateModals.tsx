@@ -60,13 +60,19 @@ export const CreateMRModal: React.FC<{
   inventory: InventoryItem[];
   existingMRCount: number;
   projects?: Project[];
+  customers?: CustomerClient[];
   initialProject?: Project | null;
-}> = ({ isOpen, onClose, onSubmit, currentUser, inventory, existingMRCount, projects = [], initialProject }) => {
+}> = ({ isOpen, onClose, onSubmit, currentUser, inventory, existingMRCount, projects = [], customers = [], initialProject }) => {
   const defaultProj = initialProject || projects[0] || null;
-  const [selectedProjectId, setSelectedProjectId] = useState<string>(defaultProj ? defaultProj.id : 'CUSTOM');
-  const [project, setProject] = useState(defaultProj ? defaultProj.name : 'Proyek Kawasan Industri MM2100');
-  const [projectType, setProjectType] = useState(defaultProj ? defaultProj.projectType : 'Konstruksi Sipil & Bangunan');
-  const [projectManpower, setProjectManpower] = useState<number>(defaultProj ? defaultProj.manpowerCount : 10);
+  const initialSelectedId = defaultProj ? `PROJ_${defaultProj.id}` : (customers.length > 0 ? `CUST_${customers[0].id}` : 'CUSTOM');
+  const initialProjName = defaultProj ? defaultProj.name : (customers[0]?.projectAssigned || customers[0]?.name || 'Proyek Kawasan Industri MM2100');
+  const initialProjType = defaultProj ? defaultProj.projectType : (customers[0]?.companyType || 'Konstruksi Sipil & Bangunan');
+  const initialManpower = defaultProj ? defaultProj.manpowerCount : 10;
+
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(initialSelectedId);
+  const [project, setProject] = useState(initialProjName);
+  const [projectType, setProjectType] = useState(initialProjType);
+  const [projectManpower, setProjectManpower] = useState<number>(initialManpower);
   const [department, setDepartment] = useState(currentUser.department);
   const [requiredDate, setRequiredDate] = useState(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
   const [priority, setPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT'>('HIGH');
@@ -76,21 +82,34 @@ export const CreateMRModal: React.FC<{
   // Sync when initialProject changes
   useEffect(() => {
     if (initialProject) {
-      setSelectedProjectId(initialProject.id);
+      setSelectedProjectId(`PROJ_${initialProject.id}`);
       setProject(initialProject.name);
       setProjectType(initialProject.projectType);
       setProjectManpower(initialProject.manpowerCount);
     }
   }, [initialProject]);
 
-  const handleSelectProject = (projId: string) => {
-    setSelectedProjectId(projId);
-    if (projId === 'CUSTOM') {
+  const handleSelectProject = (val: string) => {
+    setSelectedProjectId(val);
+    if (val === 'CUSTOM') {
       setProject('');
       setProjectType('Kustom / Umum');
       setProjectManpower(0);
       return;
     }
+
+    if (val.startsWith('CUST_')) {
+      const custId = val.replace('CUST_', '');
+      const matchedCust = customers.find(c => c.id === custId);
+      if (matchedCust) {
+        setProject(matchedCust.projectAssigned || matchedCust.name);
+        setProjectType(matchedCust.companyType || 'Konstruksi & Pengadaan');
+        setProjectManpower(10);
+      }
+      return;
+    }
+
+    const projId = val.startsWith('PROJ_') ? val.replace('PROJ_', '') : val;
     const found = projects.find(p => p.id === projId);
     if (found) {
       setProject(found.name);
@@ -147,25 +166,29 @@ export const CreateMRModal: React.FC<{
     }
 
     const mrNumber = generateDocNumber('MR', existingMRCount);
-    onSubmit({
+    const mrPayload: any = {
       mrNumber,
       requestDate: new Date().toISOString().slice(0, 10),
       requiredDate,
       requesterName: currentUser.name,
       department,
       project,
-      projectId: selectedProjectId !== 'CUSTOM' ? selectedProjectId : undefined,
       projectType,
       projectManpower,
       priority,
       status: 'PENDING_APPROVAL',
       purpose,
       items: items.map((it, idx) => ({ ...it, id: `mri-${Date.now()}-${idx}` }))
-    });
+    };
+    if (selectedProjectId && selectedProjectId !== 'CUSTOM') {
+      mrPayload.projectId = selectedProjectId.replace('PROJ_', '').replace('CUST_', '');
+    }
+    onSubmit(mrPayload);
     onClose();
   };
 
-  const selectedProjObj = projects.find(p => p.id === selectedProjectId);
+  const selectedProjObj = projects.find(p => p.id === selectedProjectId || `PROJ_${p.id}` === selectedProjectId);
+  const selectedCustObj = customers.find(c => `CUST_${c.id}` === selectedProjectId);
 
   if (!isOpen) return null;
 
@@ -188,59 +211,87 @@ export const CreateMRModal: React.FC<{
               <label className="font-bold text-blue-950 uppercase text-[11px] flex items-center gap-1.5">
                 <span>Pilih Setup Project Terintegrasi: *</span>
               </label>
-              {projects.length === 0 && (
+              {projects.length === 0 && customers.length === 0 && (
                 <span className="text-[10px] text-amber-700 bg-amber-100 px-2 py-0.5 rounded font-medium">
-                  Belum ada master project. Anda dapat mengisi nama proyek kustom.
+                  Belum ada data klien / master project. Anda dapat mengisi nama proyek kustom.
                 </span>
               )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-[10px] text-slate-600 block mb-1 font-semibold">Master Project Terdaftar:</label>
+                <label className="text-[10px] text-slate-700 block mb-1 font-bold">
+                  Nama Proyek Yang Dikerjakan (Data Klien & Master Proyek):
+                </label>
                 <select
                   value={selectedProjectId}
                   onChange={(e) => handleSelectProject(e.target.value)}
-                  className="w-full p-2 bg-white border border-blue-300 rounded-lg font-bold text-xs focus:ring-2 focus:ring-blue-500"
+                  className="w-full p-2 bg-white border border-blue-300 rounded-lg font-bold text-xs focus:ring-2 focus:ring-blue-500 shadow-2xs"
                 >
-                  {projects.map(p => (
-                    <option key={p.id} value={p.id}>
-                      [{p.code}] {p.name} - {p.projectType} ({p.manpowerCount} MP)
-                    </option>
-                  ))}
-                  <option value="CUSTOM">-- Input Proyek Kustom / Manual --</option>
+                  {customers.length > 0 && (
+                    <optgroup label="📋 Proyek Dari Data Klien (Master Klien)">
+                      {customers.map(c => (
+                        <option key={`cust-${c.id}`} value={`CUST_${c.id}`}>
+                          {c.projectAssigned ? `${c.projectAssigned} (Klien: ${c.name})` : `${c.name} - Proyek Klien`}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+
+                  {projects.length > 0 && (
+                    <optgroup label="🏢 Master Proyek Terdaftar">
+                      {projects.map(p => (
+                        <option key={`proj-${p.id}`} value={`PROJ_${p.id}`}>
+                          [{p.code}] {p.name} {p.clientName ? `(Klien: ${p.clientName})` : ''}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+
+                  <option value="CUSTOM">-- Ketik Nama Proyek Manual / Lainnya --</option>
                 </select>
               </div>
 
               <div>
-                <label className="text-[10px] text-slate-600 block mb-1 font-semibold">Nama Proyek / Site Alokasi: *</label>
+                <label className="text-[10px] text-slate-700 block mb-1 font-bold">
+                  Nama Proyek Yang Dikerjakan: *
+                </label>
                 <input 
                   type="text" 
                   required 
                   value={project} 
                   onChange={(e) => setProject(e.target.value)} 
-                  placeholder="Nama proyek pengadaan..."
+                  placeholder="Nama Proyek Yang Dikerjakan / Site Alokasi..."
                   className="w-full p-2 bg-white rounded-lg border border-blue-300 font-bold" 
                 />
               </div>
             </div>
 
             {/* Selected Project Summary Card */}
-            {selectedProjObj && (
-              <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-700 bg-white p-2.5 rounded-lg border border-blue-100">
-                <div><strong>Jenis:</strong> <span className="text-blue-900 font-semibold">{selectedProjObj.projectType}</span></div>
-                <div>&bull;</div>
-                <div><strong>Tenaga Kerja:</strong> <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">{selectedProjObj.manpowerCount} MP</span></div>
-                {selectedProjObj.clientName && (
+            {(selectedProjObj || selectedCustObj) && (
+              <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-slate-700 bg-white p-2.5 rounded-lg border border-blue-100 shadow-2xs">
+                {selectedCustObj && (
                   <>
+                    <div><strong>Klien Pemberi Kerja:</strong> <span className="text-emerald-900 font-bold">{selectedCustObj.name}</span></div>
                     <div>&bull;</div>
-                    <div><strong>Klien:</strong> {selectedProjObj.clientName}</div>
+                    <div><strong>Proyek Klien:</strong> <span className="text-blue-900 font-bold">{selectedCustObj.projectAssigned || '-'}</span></div>
+                    <div>&bull;</div>
+                    <div><strong>Kategori:</strong> {selectedCustObj.companyType}</div>
                   </>
                 )}
-                {selectedProjObj.location && (
+                {selectedProjObj && !selectedCustObj && (
                   <>
+                    <div><strong>Proyek:</strong> <span className="text-blue-900 font-bold">[{selectedProjObj.code}] {selectedProjObj.name}</span></div>
                     <div>&bull;</div>
-                    <div><strong>Lokasi:</strong> {selectedProjObj.location}</div>
+                    <div><strong>Jenis:</strong> <span className="text-blue-900 font-semibold">{selectedProjObj.projectType}</span></div>
+                    <div>&bull;</div>
+                    <div><strong>Tenaga Kerja:</strong> <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">{selectedProjObj.manpowerCount} MP</span></div>
+                    {selectedProjObj.clientName && (
+                      <>
+                        <div>&bull;</div>
+                        <div><strong>Klien:</strong> {selectedProjObj.clientName}</div>
+                      </>
+                    )}
                   </>
                 )}
               </div>
@@ -1271,13 +1322,15 @@ export const CreateInvoiceModal: React.FC<{
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (inv: Omit<Invoice, 'id'>) => void;
-  pos: PurchaseOrder[];
-  inventory: InventoryItem[];
+  pos?: PurchaseOrder[];
+  inventory?: InventoryItem[];
   customers?: CustomerClient[];
   company?: CompanyProfile;
-  existingInvoiceCount: number;
+  existingInvoiceCount?: number;
   initialPO?: PurchaseOrder | null;
-}> = ({ isOpen, onClose, onSubmit, pos, inventory, customers = [], company, existingInvoiceCount, initialPO }) => {
+}> = ({ isOpen, onClose, onSubmit, pos = [], inventory = [], customers = [], company, existingInvoiceCount = 0, initialPO }) => {
+  const safePos = Array.isArray(pos) ? pos : [];
+  const safeInventory = Array.isArray(inventory) ? inventory : [];
   const [selectedPONumber, setSelectedPONumber] = useState(initialPO?.poNumber || '');
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>('CUSTOM');
   const [clientName, setClientName] = useState('');
@@ -1295,7 +1348,7 @@ export const CreateInvoiceModal: React.FC<{
 
   // Function to build invoice items from a selected PO
   const loadItemsFromPO = (poNum: string) => {
-    const foundPO = pos.find(p => p.poNumber === poNum);
+    const foundPO = safePos.find(p => p.poNumber === poNum);
     if (!foundPO) {
       setItems([]);
       return;
@@ -1304,7 +1357,7 @@ export const CreateInvoiceModal: React.FC<{
     setProjectName(foundPO.projectOrCostCenter || '');
 
     // Attempt to match customer if available
-    const matchedCustomer = customers.find(c => 
+    const matchedCustomer = (customers || []).find(c => 
       (c.projectAssigned && foundPO.projectOrCostCenter && c.projectAssigned.toLowerCase().includes(foundPO.projectOrCostCenter.toLowerCase())) ||
       (foundPO.projectOrCostCenter && c.name.toLowerCase().includes(foundPO.projectOrCostCenter.toLowerCase()))
     );
@@ -1316,19 +1369,20 @@ export const CreateInvoiceModal: React.FC<{
       setClientAddress(matchedCustomer.address || '');
       setClientPhone(matchedCustomer.phone || '');
       setClientEmail(matchedCustomer.email || '');
-    } else if (!clientName) {
+    } else {
       setClientName(foundPO.projectOrCostCenter ? `Klien Pemberi Kerja (${foundPO.projectOrCostCenter})` : 'PT Mitra Konstruksi Mandiri');
-      setClientCompany('PT Mitra Konstruksi Mandiri');
+      setClientCompany(foundPO.projectOrCostCenter ? `PT Klien (${foundPO.projectOrCostCenter})` : 'PT Mitra Konstruksi Mandiri');
       setClientAddress('Kawasan Industri Cikarang, Jawa Barat');
       setClientPhone('021-89839922');
       setClientPic('Bpk. Hartono (Site Project Director)');
     }
 
     // Build items with margin and selling price from inventory & PO
-    const newItems: InvoiceItem[] = foundPO.items.map((poItem, idx) => {
-      const invItem = inventory.find(inv => 
+    const rawItems = foundPO.items || [];
+    const newItems: InvoiceItem[] = rawItems.map((poItem, idx) => {
+      const invItem = safeInventory.find(inv => 
         inv.itemCode === poItem.itemCode || 
-        inv.name.toLowerCase() === poItem.name.toLowerCase()
+        (inv.name && poItem.name && inv.name.toLowerCase() === poItem.name.toLowerCase())
       );
 
       const costPrice = poItem.unitPrice || (invItem?.unitPrice ?? 0);
@@ -1343,14 +1397,14 @@ export const CreateInvoiceModal: React.FC<{
 
       return {
         id: `invi-${Date.now()}-${idx}`,
-        itemCode: poItem.itemCode,
-        name: poItem.name,
-        qty: poItem.qty,
-        unit: poItem.unit,
+        itemCode: poItem.itemCode || `ITEM-${idx + 1}`,
+        name: poItem.name || 'Material PO',
+        qty: poItem.qty || 1,
+        unit: poItem.unit || 'Pcs',
         costPrice,
         marginPercent,
         sellingPrice: calculatedSellingPrice,
-        totalPrice: poItem.qty * calculatedSellingPrice,
+        totalPrice: (poItem.qty || 1) * calculatedSellingPrice,
         notes: poItem.notes || `Sesuai PO: ${foundPO.poNumber}`
       };
     });
@@ -1358,7 +1412,20 @@ export const CreateInvoiceModal: React.FC<{
     setItems(newItems);
   };
 
-  // Sync on mount or when selectedPONumber changes
+  // Sync on mount or when isOpen or initialPO changes
+  useEffect(() => {
+    if (isOpen) {
+      if (initialPO?.poNumber) {
+        setSelectedPONumber(initialPO.poNumber);
+        loadItemsFromPO(initialPO.poNumber);
+      } else if (safePos.length > 0 && !selectedPONumber) {
+        setSelectedPONumber(safePos[0].poNumber);
+        loadItemsFromPO(safePos[0].poNumber);
+      }
+    }
+  }, [isOpen, initialPO, safePos]);
+
+  // Sync when selectedPONumber changes
   useEffect(() => {
     if (selectedPONumber) {
       loadItemsFromPO(selectedPONumber);
@@ -1376,6 +1443,26 @@ export const CreateInvoiceModal: React.FC<{
       setClientPhone(cust.phone || '');
       setClientEmail(cust.email || '');
     }
+  };
+
+  const handleRemoveItem = (idx: number) => {
+    setItems(items.filter((_, i) => i !== idx));
+  };
+
+  const handleAddItem = () => {
+    const newItem: InvoiceItem = {
+      id: `invi-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      itemCode: `ITEM-${items.length + 1}`,
+      name: 'Item Jasa / Material Tambahan',
+      qty: 1,
+      unit: 'Pcs',
+      costPrice: 0,
+      marginPercent: 15,
+      sellingPrice: 0,
+      totalPrice: 0,
+      notes: ''
+    };
+    setItems([...items, newItem]);
   };
 
   const handleUpdateItemMargin = (idx: number, newMargin: number) => {
@@ -1462,6 +1549,7 @@ export const CreateInvoiceModal: React.FC<{
       ourBankAccount: company?.bankAccount || '156-00-1289456-1',
       ourBankHolder: company?.bankHolder || 'PT. RAJAWALI TALENTA INDONESIA',
 
+      taxInvoiceNumber: taxInvoiceNumber || undefined,
       invoiceDate: new Date().toISOString().slice(0, 10),
       dueDate,
       items,
@@ -1514,7 +1602,7 @@ export const CreateInvoiceModal: React.FC<{
               </span>
               {selectedPO && (
                 <span className="px-2.5 py-0.5 bg-rose-100 text-rose-800 border border-rose-300 rounded-full font-bold text-[11px]">
-                  ✓ PO Terpilih: {selectedPO.poNumber} ({selectedPO.items.length} Item Material)
+                  ✓ PO Terpilih: {selectedPO.poNumber} ({(selectedPO.items || []).length} Item Material)
                 </span>
               )}
             </div>
@@ -1528,7 +1616,7 @@ export const CreateInvoiceModal: React.FC<{
                   className="w-full p-2 bg-white rounded-lg border border-rose-300 font-mono font-bold text-rose-950 shadow-2xs text-xs"
                 >
                   <option value="">-- Pilih Nomor PO Acuan Tagihan --</option>
-                  {pos.map(p => (
+                  {safePos.map(p => (
                     <option key={p.id} value={p.poNumber}>
                       {p.poNumber} - {p.vendorName} ({p.projectOrCostCenter}) [{formatRupiah(p.grandTotal)}]
                     </option>
@@ -1556,7 +1644,7 @@ export const CreateInvoiceModal: React.FC<{
                 <Building2 className="w-4 h-4 text-blue-600" />
                 2. Data Klien / Perusahaan Yang Ditagihkan (Ditujukan Kepada Klien):
               </span>
-              {customers.length > 0 && (
+              {(customers || []).length > 0 && (
                 <div className="flex items-center gap-1.5">
                   <span className="text-[11px] text-slate-500 font-medium">Pilih Master Klien:</span>
                   <select
@@ -1644,14 +1732,23 @@ export const CreateInvoiceModal: React.FC<{
                   ({items.length} Item)
                 </span>
               </div>
-              {items.length > 0 && (
-                <div className="flex items-center gap-2 text-[11px]">
-                  <span className="text-slate-600">Total HPP PO: <strong className="font-mono text-slate-900">{formatRupiah(totalCost)}</strong></span>
-                  <span className="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                    Est. Margin: {formatRupiah(totalMargin)} (+{marginPercentageAvg}%)
-                  </span>
-                </div>
-              )}
+              <div className="flex items-center gap-2">
+                {items.length > 0 && (
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <span className="text-slate-600">Total HPP PO: <strong className="font-mono text-slate-900">{formatRupiah(totalCost)}</strong></span>
+                    <span className="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                      Est. Margin: {formatRupiah(totalMargin)} (+{marginPercentageAvg}%)
+                    </span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={handleAddItem}
+                  className="flex items-center gap-1 px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Tambah Baris
+                </button>
+              </div>
             </div>
 
             {items.length === 0 ? (
@@ -1659,8 +1756,15 @@ export const CreateInvoiceModal: React.FC<{
                 <Receipt className="w-8 h-8 mx-auto text-slate-300 mb-2" />
                 <p className="font-bold text-slate-700 text-xs">Formulir Invoice Dalam Keadaan Kosong</p>
                 <p className="text-[11px] text-slate-500 mt-1 max-w-md mx-auto">
-                  Silakan pilih nomor Purchase Order (PO) di panel bagian atas untuk menarik seluruh rincian item, jumlah, satuan, serta harga jual otomatis yang telah disesuaikan dengan nilai margin gudang.
+                  Silakan pilih nomor Purchase Order (PO) di panel bagian atas atau klik tombol <strong>Tambah Baris</strong> untuk menambahkan rincian pekerjaan atau barang tagihan.
                 </p>
+                <button
+                  type="button"
+                  onClick={handleAddItem}
+                  className="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 text-white text-xs font-bold rounded-lg cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Tambah Baris Manual
+                </button>
               </div>
             ) : (
               <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
@@ -1675,6 +1779,7 @@ export const CreateInvoiceModal: React.FC<{
                         <th className="p-2.5 text-center w-24">Margin (%)</th>
                         <th className="p-2.5 text-right w-36">Harga Jual Satuan</th>
                         <th className="p-2.5 text-right">Total Jual (IDR)</th>
+                        <th className="p-2.5 text-center w-10">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 font-medium">
@@ -1715,6 +1820,16 @@ export const CreateInvoiceModal: React.FC<{
                           </td>
                           <td className="p-2.5 text-right font-mono font-bold text-blue-950">
                             {formatRupiah(it.totalPrice)}
+                          </td>
+                          <td className="p-2.5 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveItem(idx)}
+                              className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"
+                              title="Hapus baris item"
+                            >
+                              ✕
+                            </button>
                           </td>
                         </tr>
                       ))}

@@ -4,6 +4,7 @@ import {
   Plus, 
   Search, 
   Printer, 
+  Pencil,
   CheckCircle2, 
   AlertCircle, 
   FileCheck, 
@@ -19,6 +20,7 @@ interface DOViewProps {
   dos: DeliveryOrder[];
   onOpenCreateDO: () => void;
   onPrintDO: (doDoc: DeliveryOrder) => void;
+  onEditDO?: (doDoc: DeliveryOrder) => void;
   onConfirmReceipt: (doDoc: DeliveryOrder) => void;
   onCreateReturFromDO: (doDoc: DeliveryOrder) => void;
 }
@@ -28,6 +30,7 @@ export const DOView: React.FC<DOViewProps> = ({
   dos,
   onOpenCreateDO,
   onPrintDO,
+  onEditDO,
   onConfirmReceipt,
   onCreateReturFromDO
 }) => {
@@ -196,6 +199,17 @@ export const DOView: React.FC<DOViewProps> = ({
                   <td className="p-4 text-right">
                     <div className="flex items-center justify-end gap-1.5">
                       
+                      {/* Edit button */}
+                      {onEditDO && (
+                        <button
+                          onClick={() => onEditDO(doDoc)}
+                          className="p-1.5 text-slate-600 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                          title="Edit Surat Jalan (DO)"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                      )}
+
                       <button
                         onClick={() => onPrintDO(doDoc)}
                         className="p-1.5 text-slate-600 hover:text-emerald-900 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"

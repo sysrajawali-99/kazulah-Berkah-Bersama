@@ -18,7 +18,7 @@ import { formatDate, formatRupiah } from '../lib/utils';
 
 interface InvoiceViewProps {
   currentUser: User;
-  invoices: Invoice[];
+  invoices?: Invoice[];
   onOpenCreateInvoice: () => void;
   onPrintInvoice: (inv: Invoice) => void;
   onOpenPaymentModal: (inv: Invoice) => void;
@@ -26,7 +26,7 @@ interface InvoiceViewProps {
 
 export const InvoiceView: React.FC<InvoiceViewProps> = ({
   currentUser,
-  invoices,
+  invoices = [],
   onOpenCreateInvoice,
   onPrintInvoice,
   onOpenPaymentModal
@@ -34,9 +34,10 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
+  const safeInvoices = Array.isArray(invoices) ? invoices : [];
   const term = searchTerm.trim().toLowerCase();
 
-  const filteredInvoices = invoices.filter((inv) => {
+  const filteredInvoices = safeInvoices.filter((inv) => {
     const matchesSearch = !term || (
       (inv.invoiceNumber || '').toLowerCase().includes(term) ||
       (inv.poNumber || '').toLowerCase().includes(term) ||
@@ -64,8 +65,8 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({
     }
   };
 
-  const totalOutstanding = invoices.reduce((sum, inv) => sum + inv.balanceDue, 0);
-  const totalPaid = invoices.reduce((sum, inv) => sum + inv.paidAmount, 0);
+  const totalOutstanding = safeInvoices.reduce((sum, inv) => sum + (inv.balanceDue || 0), 0);
+  const totalPaid = safeInvoices.reduce((sum, inv) => sum + (inv.paidAmount || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -214,7 +215,6 @@ export const InvoiceView: React.FC<InvoiceViewProps> = ({
 
                   <td className="p-4 text-right">
                     <div className="flex items-center justify-end gap-1.5">
-                      
                       <button
                         onClick={() => onPrintInvoice(inv)}
                         className="p-1.5 text-slate-600 hover:text-rose-900 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"

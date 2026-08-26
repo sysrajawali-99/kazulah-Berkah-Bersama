@@ -4,6 +4,7 @@ import {
   Search, 
   Filter, 
   Printer, 
+  Pencil,
   CheckCircle2, 
   XCircle, 
   ShoppingCart, 
@@ -23,6 +24,7 @@ interface MRViewProps {
   mrs: MaterialRequest[];
   onOpenCreateMR: () => void;
   onPrintMR: (mr: MaterialRequest) => void;
+  onEditMR?: (mr: MaterialRequest) => void;
   onApproveMR: (mr: MaterialRequest) => void;
   onRejectMR: (mr: MaterialRequest) => void;
   onGeneratePOFromMR?: (mr: MaterialRequest) => void;
@@ -34,6 +36,7 @@ export const MRView: React.FC<MRViewProps> = ({
   mrs = [],
   onOpenCreateMR,
   onPrintMR,
+  onEditMR,
   onApproveMR,
   onRejectMR,
   onGeneratePOFromMR,
@@ -261,6 +264,17 @@ export const MRView: React.FC<MRViewProps> = ({
                   <td className="p-4 text-right">
                     <div className="flex items-center justify-end gap-1.5">
                       
+                      {/* Edit button */}
+                      {onEditMR && (
+                        <button
+                          onClick={() => onEditMR(mr)}
+                          className="p-1.5 text-slate-600 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                          title="Edit Material Request"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                      )}
+
                       {/* Print button */}
                       <button
                         onClick={() => onPrintMR(mr)}

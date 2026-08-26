@@ -306,10 +306,8 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   <th className="p-2.5 border border-slate-300">Deskripsi Barang / Material</th>
                   {type === 'MR' && (
                     <>
-                      <th className="p-2.5 border border-slate-300 w-20 text-center">Qty</th>
-                      <th className="p-2.5 border border-slate-300 w-20 text-center">Satuan</th>
-                      <th className="p-2.5 border border-slate-300 text-right">Est. Harga Satuan</th>
-                      <th className="p-2.5 border border-slate-300 text-right">Est. Total</th>
+                      <th className="p-2.5 border border-slate-300 w-24 text-center">Qty</th>
+                      <th className="p-2.5 border border-slate-300 w-24 text-center">Satuan</th>
                     </>
                   )}
                   {type === 'PO' && (
@@ -331,9 +329,10 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   )}
                   {type === 'INV' && (
                     <>
-                      <th className="p-2.5 border border-slate-300 w-36 text-center">Referensi PO</th>
-                      <th className="p-2.5 border border-slate-300 w-36 text-center">Referensi Surat Jalan</th>
-                      <th className="p-2.5 border border-slate-300 text-right">Nilai Tagihan (Rp)</th>
+                      <th className="p-2.5 border border-slate-300 w-20 text-center">Qty</th>
+                      <th className="p-2.5 border border-slate-300 w-20 text-center">Satuan</th>
+                      <th className="p-2.5 border border-slate-300 text-right">Harga Satuan (Rp)</th>
+                      <th className="p-2.5 border border-slate-300 text-right">Total Tagihan (Rp)</th>
                     </>
                   )}
                   {type === 'RETUR' && (
@@ -349,16 +348,33 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
               <tbody className="divide-y divide-slate-200">
                 {type === 'INV' && (() => {
                   const inv = data as Invoice;
+                  if (inv.items && inv.items.length > 0) {
+                    return inv.items.map((item, idx) => (
+                      <tr key={item.id || idx} className="border-b border-slate-300">
+                        <td className="p-2.5 border border-slate-300 text-center">{idx + 1}</td>
+                        <td className="p-2.5 border border-slate-300 font-mono text-[11px] text-slate-700">{item.itemCode || '-'}</td>
+                        <td className="p-2.5 border border-slate-300">
+                          <div className="font-semibold text-slate-900">{item.name}</div>
+                          {item.notes && <div className="text-[11px] text-slate-500 italic mt-0.5">{item.notes}</div>}
+                        </td>
+                        <td className="p-2.5 border border-slate-300 text-center font-bold">{item.qty}</td>
+                        <td className="p-2.5 border border-slate-300 text-center">{item.unit}</td>
+                        <td className="p-2.5 border border-slate-300 text-right">{formatRupiah(item.sellingPrice)}</td>
+                        <td className="p-2.5 border border-slate-300 text-right font-semibold">{formatRupiah(item.totalPrice || (item.qty * item.sellingPrice))}</td>
+                      </tr>
+                    ));
+                  }
                   return (
                     <tr className="border-b border-slate-300">
                       <td className="p-2.5 border border-slate-300 text-center">1</td>
                       <td className="p-2.5 border border-slate-300 font-mono text-[11px] text-slate-700">{inv.invoiceNumber}</td>
                       <td className="p-2.5 border border-slate-300">
-                        <div className="font-semibold text-slate-900">Tagihan Pengadaan Material / Jasa</div>
+                        <div className="font-semibold text-slate-900">Tagihan Pengadaan Material / Jasa Proyek</div>
                         <div className="text-[11px] text-slate-500 italic mt-0.5">{inv.notes || `Penagihan atas pesanan PO ${inv.poNumber}`}</div>
                       </td>
-                      <td className="p-2.5 border border-slate-300 font-mono text-center font-bold text-blue-950">{inv.poNumber}</td>
-                      <td className="p-2.5 border border-slate-300 font-mono text-center text-slate-700">{inv.doNumber || '-'}</td>
+                      <td className="p-2.5 border border-slate-300 text-center font-bold">1</td>
+                      <td className="p-2.5 border border-slate-300 text-center">Paket</td>
+                      <td className="p-2.5 border border-slate-300 text-right">{formatRupiah(inv.totalAmount)}</td>
                       <td className="p-2.5 border border-slate-300 text-right font-bold text-slate-900">{formatRupiah(inv.totalAmount)}</td>
                     </tr>
                   );
@@ -388,8 +404,6 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                     </td>
                     <td className="p-2.5 border border-slate-300 text-center font-bold">{item.qty}</td>
                     <td className="p-2.5 border border-slate-300 text-center">{item.unit}</td>
-                    <td className="p-2.5 border border-slate-300 text-right">{formatRupiah(item.estimatedPrice)}</td>
-                    <td className="p-2.5 border border-slate-300 text-right font-semibold">{formatRupiah(item.qty * item.estimatedPrice)}</td>
                   </tr>
                 ))}
 

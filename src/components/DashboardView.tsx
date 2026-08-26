@@ -85,13 +85,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const handleOpenInvoice = onOpenCreateInvoice || onOpenInvoiceModal || (() => onNavigate('INVOICE'));
 
   // Financial & Operational calculations
-  const totalPOValue = pos.reduce((acc, p) => acc + (p.status !== 'CANCELLED' ? p.grandTotal : 0), 0);
-  const totalUnpaidInvoices = invoices.reduce((acc, inv) => acc + inv.balanceDue, 0);
-  const totalInventoryAsset = inventory.reduce((acc, item) => acc + (item.currentStock * item.unitPrice), 0);
+  const safePos = Array.isArray(pos) ? pos : [];
+  const safeMrs = Array.isArray(mrs) ? mrs : [];
+  const safeDos = Array.isArray(dos) ? dos : [];
+  const safeInvoices = Array.isArray(invoices) ? invoices : [];
+  const safeInventory = Array.isArray(inventory) ? inventory : [];
+
+  const totalPOValue = safePos.reduce((acc, p) => acc + (p && p.status !== 'CANCELLED' ? (p.grandTotal || 0) : 0), 0);
+  const totalUnpaidInvoices = safeInvoices.reduce((acc, inv) => acc + (inv?.balanceDue || 0), 0);
+  const totalInventoryAsset = safeInventory.reduce((acc, item) => acc + ((item?.currentStock || 0) * (item?.unitPrice || 0)), 0);
   
-  const pendingMRs = mrs.filter(m => m.status === 'PENDING_APPROVAL');
-  const pendingPOs = pos.filter(p => p.status === 'PENDING_APPROVAL');
-  const lowStockItems = inventory.filter(i => i.currentStock <= i.minStock);
+  const pendingMRs = safeMrs.filter(m => m && m.status === 'PENDING_APPROVAL');
+  const pendingPOs = safePos.filter(p => p && p.status === 'PENDING_APPROVAL');
+  const lowStockItems = safeInventory.filter(i => i && (i.currentStock || 0) <= (i.minStock || 0));
 
   return (
     <div className="space-y-6">
